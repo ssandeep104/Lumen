@@ -1,4 +1,4 @@
-package com.fireframe.home;
+package com.lumen.home;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -43,7 +43,7 @@ class Weather {
     }
 
     static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences("fireframe", Context.MODE_PRIVATE);
+        return c.getSharedPreferences("lumen", Context.MODE_PRIVATE);
     }
 
     static Place current(SharedPreferences p) {
@@ -196,7 +196,7 @@ class Weather {
 
     static String read(String url) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setRequestProperty("User-Agent", "FireFrame");
+        h.setRequestProperty("User-Agent", "Lumen");
         h.setConnectTimeout(8000);
         h.setReadTimeout(10000);
         try (InputStream in = h.getResponseCode() == 200 ? h.getInputStream() : null) {

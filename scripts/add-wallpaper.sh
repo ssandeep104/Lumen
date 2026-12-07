@@ -58,7 +58,7 @@ case "$width:$height" in
   :*|*:|*[!0-9:]*) fail "Could not read the image size: $name" ;;
 esac
 
-# Keep the aspect ratio. FireFrame continues to center-crop only when it displays the image.
+# Keep the aspect ratio. Lumen continues to center-crop only when it displays the image.
 if [ "$kind" = jpeg ] && [ "$width" -le 1920 ] && [ "$height" -le 1920 ]; then
   cp "$source" "$work/wallpaper.jpg"
 else
@@ -82,12 +82,12 @@ fi
 label=$(awk -F '\t' -v key="$key" '$1==key {print $2; exit}' "$registry")
 
 ./scripts/build.sh
-apk=out/fireframe.apk
+apk=out/lumen.apk
 printf 'Ready: %s (%s)\n' "$apk" "$label"
 [ "$build_only" = false ] || exit 0
 
 . "$script_dir/adb-common.sh"
 setup_adb
-install_fireframe "$apk" --es wallpaper "$key"
+install_lumen "$apk" --es wallpaper "$key"
 shot=$("$script_dir/screenshot.sh" "$device")
 printf 'Installed and verified: %s\nTV screenshot: %s\n' "$label" "$shot"

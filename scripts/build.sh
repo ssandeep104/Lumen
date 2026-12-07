@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds out/fireframe.apk. No Gradle: just the Android SDK's own tools, so it builds in seconds.
+# Builds out/lumen.apk. No Gradle: just the Android SDK's own tools, so it builds in seconds.
 # Needs Java 17 and the Android SDK (platform 34, build-tools 34):
 #   macOS:  brew install openjdk@17 && brew install --cask android-commandlinetools
 #           sdkmanager "platforms;android-34" "build-tools;34.0.0"
@@ -23,12 +23,13 @@ BT=$SDK/build-tools/34.0.0; JAR=$SDK/platforms/android-34/android.jar
 [ -f "$JAR" ] && [ -d "$BT" ] || { echo "Android SDK not found. Set ANDROID_HOME, and install platforms;android-34 and build-tools;34.0.0." >&2; exit 1; }
 
 # Always use the same key for local builds and Fire TV updates.
-KS=${KEYSTORE:-$(git config --local --get fireframe.keystore 2>/dev/null || true)}
-if [ -n "$KS" ]; then
-  [ -f "$KS" ] || { echo "Configured signing key was not found: $KS" >&2; exit 1; }
-else
-  KS=key.jks
+KS=${KEYSTORE:-$(git config --local --get lumen.keystore 2>/dev/null || true)}
+if [ -z "$KS" ]; then
+  legacy_key=$(git config --local --get fireframe.keystore 2>/dev/null || true)
+  if [ -n "$legacy_key" ] && [ -f "$legacy_key" ]; then KS=$legacy_key
+  else KS=key.jks; fi
 fi
+[ -f "$KS" ] || [ "$KS" = key.jks ] || { echo "Configured signing key was not found: $KS" >&2; exit 1; }
 PASS=${KEYSTORE_PASS:-fireframe}
 
 rm -rf out
@@ -61,8 +62,8 @@ cp out/base.apk out/unsigned.apk; (cd out/dex && zip -q ../unsigned.apk classes.
 "$BT/zipalign" -f 4 out/unsigned.apk out/aligned.apk
 
 # A signing key is made on first build. Keep key.jks: updates must be signed with the same key.
-[ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass "$PASS" -keypass "$PASS" -alias fireframe \
-  -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FireFrame" >/dev/null 2>&1
-"$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --out out/fireframe.apk out/aligned.apk
-"$BT/apksigner" verify out/fireframe.apk
-echo "Built out/fireframe.apk ($(du -k out/fireframe.apk | cut -f1) KB)"
+[ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass "$PASS" -keypass "$PASS" -alias lumen \
+  -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Lumen" >/dev/null 2>&1
+"$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --out out/lumen.apk out/aligned.apk
+"$BT/apksigner" verify out/lumen.apk
+echo "Built out/lumen.apk ($(du -k out/lumen.apk | cut -f1) KB)"

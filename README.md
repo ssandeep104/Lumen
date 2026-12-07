@@ -1,28 +1,28 @@
 <div align="center">
 
-<img src="docs/icon.svg" width="128" alt="FireFrame">
+<img src="docs/icon.png" width="128" alt="Lumen">
 
-# FireFrame
+# Lumen
 
 ### A clean, ad-free home screen for the Amazon Fire TV Stick. No root.
 
 Your apps, a photo and the time. Nothing else.
 Plus one command that turns off Amazon's ads, tracking and background bloat.
 
-<img src="docs/home.jpg" alt="FireFrame, a minimal custom home screen on an Amazon Fire TV Stick" width="100%">
+<img src="docs/home.jpg" alt="Lumen, a minimal custom home screen on an Amazon Fire TV Stick" width="100%">
 
 </div>
 
-| Amazon's home screen | FireFrame |
+| Amazon's home screen | Lumen |
 | --- | --- |
-| ![Stock Fire TV home screen with a sports betting ad and autoplaying trailers](docs/before.jpg) | ![FireFrame home screen with a glass dock of apps](docs/home.jpg) |
+| ![Stock Fire TV home screen with a sports betting ad and autoplaying trailers](docs/before.jpg) | ![Lumen home screen with a glass dock of apps](docs/home.jpg) |
 
-The stock Fire TV home screen above was captured on the stick FireFrame was built on. It had a sportsbook ad in the middle of it.
+The stock Fire TV home screen above was captured on the stick Lumen was built on. It had a sportsbook ad in the middle of it.
 
 ## What you get
 
 - **A home screen that's just your apps.** A photo, weather, the time and date, and a row of app tiles on a subtle dark backdrop. The focused app grows; app names remain in the drawer.
-- **The Home button opens FireFrame,** not Amazon's screen. It also opens after a restart.
+- **The Home button opens Lumen,** not Amazon's screen. It also opens after a restart.
 - **An app drawer** with everything installed. Hold OK on any app to put it on the dock, move it or take it off.
 - **Wallpapers.** Fifteen dark gradients, a Marquee pattern, or your own photo.
 - **A debloat script** that turns off Amazon's ads, screen tracking, telemetry, shopping, Alexa and Prime Video if you want. Every change is undoable.
@@ -35,11 +35,11 @@ All taken on a Fire TV Stick HD.
 
 | App drawer | Moving an app on the dock |
 | --- | --- |
-| ![FireFrame app drawer listing every installed Fire TV app](docs/drawer.jpg) | ![FireFrame dock menu with Move left, Move right and Remove from Home](docs/menu.jpg) |
+| ![Lumen app drawer listing every installed Fire TV app](docs/drawer.jpg) | ![Lumen dock menu with Move left, Move right and Remove from Home](docs/menu.jpg) |
 
 The original twelve dark gradients:
 
-![The twelve FireFrame wallpapers: dark gradients in arctic teal, aubergine, dusk, eclipse, ember, emerald, forest, graphite, midnight, nebula, ocean and royal blue](docs/wallpapers.jpg)
+![The twelve Lumen wallpapers: dark gradients in arctic teal, aubergine, dusk, eclipse, ember, emerald, forest, graphite, midnight, nebula, ocean and royal blue](docs/wallpapers.jpg)
 
 Three glow options add contrast while keeping the clock and weather corners dark:
 
@@ -80,17 +80,17 @@ Settings > My Fire TV > About. Highlight the device name and press OK 7 times. G
 **2. Open Claude Code on a computer on the same Wi-Fi.** Then paste this:
 
 ```text
-Install FireFrame on my Fire TV: https://github.com/ssandeep104/FireFrame
+Install Lumen on my Fire TV: https://github.com/ssandeep104/Lumen
 My Fire TV's IP address is <ip address>. It's a <model, from Settings > My Fire TV > About>.
 
-1. Clone the repo. Read README.md, scripts/fireframe.sh and debloat.txt before running anything.
+1. Clone the repo. Read README.md, scripts/lumen.sh and debloat.txt before running anything.
 2. Install what's missing to build it (Java 17, Android SDK, adb), as scripts/build.sh describes.
-3. Run ./scripts/fireframe.sh install <ip>. Tell me when to accept the debugging prompt on the TV.
-4. Run ./scripts/fireframe.sh debloat <ip> --dry-run and explain each group in debloat.txt in plain
+3. Run ./scripts/lumen.sh install <ip>. Tell me when to accept the debugging prompt on the TV.
+4. Run ./scripts/lumen.sh debloat <ip> --dry-run and explain each group in debloat.txt in plain
    words. Ask me which groups I want before turning anything off.
-5. Run ./scripts/fireframe.sh debloat <ip> with the groups I chose, then restart the TV and show me
+5. Run ./scripts/lumen.sh debloat <ip> with the groups I chose, then restart the TV and show me
    free memory before and after.
-6. Check that pressing Home opens FireFrame, and tell me how to undo everything.
+6. Check that pressing Home opens Lumen, and tell me how to undo everything.
 ```
 
 ## Install it by hand
@@ -106,12 +106,14 @@ sdkmanager "platforms;android-34" "build-tools;34.0.0"
 Then:
 
 ```sh
-git clone https://github.com/ssandeep104/FireFrame.git
-cd FireFrame
-./scripts/fireframe.sh install 192.168.1.50        # your Fire TV's IP address
+git clone https://github.com/ssandeep104/Lumen.git
+cd Lumen
+./scripts/lumen.sh install 192.168.1.50        # your Fire TV's IP address
 ```
 
 The first time, the TV asks to allow debugging from your computer. Pick "Always allow" and press OK.
+
+**Moving from FireFrame:** Lumen uses the new Android package `com.lumen.home`. Android installs it as a separate app; the installer disables the old `com.fireframe.home` launcher so the two Home services do not compete. The old app and its data stay on the TV for rollback, but Android does not transfer its dock or private wallpaper choice to Lumen. Set those again in Lumen after installation. The existing Supabase wallpaper bucket remains connected.
 
 To rebuild and update an already configured Fire TV, run:
 
@@ -119,17 +121,17 @@ To rebuild and update an already configured Fire TV, run:
 ./scripts/build-and-install.sh
 ```
 
-It builds a fresh APK, installs it in place, and checks that Home opens FireFrame. It uses the saved Firestick address or the only connected ADB device. You can pass an address such as `192.168.1.50:5555` to choose the device. The build uses the configured `fireframe.keystore` Git setting or the `KEYSTORE` environment variable so updates use the same signing key as the installed app.
+It builds a fresh APK, installs it, and checks that Home opens Lumen. It uses the saved Firestick address or the only connected ADB device. You can pass an address such as `192.168.1.50:5555` to choose the device. The build uses the configured `lumen.keystore` Git setting or the `KEYSTORE` environment variable so updates use the same signing key as the installed app. Existing `fireframe.keystore` and `fireframe.device` Git settings remain supported during migration.
 
-Prefer not to build? Download the APK from [Releases](https://github.com/ssandeep104/FireFrame/releases/latest), copy it to `out/fireframe.apk` in your clone, and run `./scripts/fireframe.sh install <ip>`. The script installs it and turns on the Home button service.
+Prefer not to build? Download the APK from [Releases](https://github.com/ssandeep104/Lumen/releases/latest), copy it to `out/lumen.apk` in your clone, and run `./scripts/lumen.sh install <ip>`. The script installs it and turns on the Home button service.
 
 ## Debloat
 
 ```sh
-./scripts/fireframe.sh debloat 192.168.1.50 --dry-run          # see what would change
-./scripts/fireframe.sh debloat 192.168.1.50                    # ads, tracking and junk
-./scripts/fireframe.sh debloat 192.168.1.50 --also alexa,primevideo,livetv
-./scripts/fireframe.sh debloat 192.168.1.50 --all              # every group
+./scripts/lumen.sh debloat 192.168.1.50 --dry-run          # see what would change
+./scripts/lumen.sh debloat 192.168.1.50                    # ads, tracking and junk
+./scripts/lumen.sh debloat 192.168.1.50 --also alexa,primevideo,livetv
+./scripts/lumen.sh debloat 192.168.1.50 --all              # every group
 ```
 
 Apps are disabled, not deleted. [debloat.txt](debloat.txt) lists every package with a note on what it is.
@@ -150,25 +152,25 @@ Fire OS protects some packages, like crash reporting and the main metrics servic
 
 Fire OS won't let you change the home screen, and it refuses to disable, uninstall, hide or suspend Amazon's launcher without root. I tried all four.
 
-So FireFrame works around it. A small accessibility service keeps a hidden, ready-to-show copy of the home screen in an overlay window. It covers Amazon's launcher the instant that launcher starts to open, before it paints. Two signals trigger it: Amazon's own launcher sends an unguarded `com.amazon.tv.launcher.HOME_PRESSED` broadcast that FireFrame listens for, which lands about half a second sooner than the accessibility window event that acts as the backup. Behind the overlay, FireFrame opens as a normal app, which Fire OS holds back for 5 seconds after Home, and once it has drawn its first frame the overlay steps aside. It's the same screen, so you can't see the handoff.
+So Lumen works around it. A small accessibility service keeps a hidden, ready-to-show copy of the home screen in an overlay window. It covers Amazon's launcher the instant that launcher starts to open, before it paints. Two signals trigger it: Amazon's own launcher sends an unguarded `com.amazon.tv.launcher.HOME_PRESSED` broadcast that Lumen listens for, which lands about half a second sooner than the accessibility window event that acts as the backup. Behind the overlay, Lumen opens as a normal app, which Fire OS holds back for 5 seconds after Home, and once it has drawn its first frame the overlay steps aside. It's the same screen, so you can't see the handoff.
 
-If you pick an app in those 5 seconds, FireFrame can't start it directly (Fire OS holds it), so it presses that app's tile on Amazon's launcher behind the overlay instead. Amazon's own launches aren't held, so the app opens right away. At boot, FireFrame opens itself as soon as the TV has started.
+If you pick an app in those 5 seconds, Lumen can't start it directly (Fire OS holds it), so it presses that app's tile on Amazon's launcher behind the overlay instead. Amazon's own launches aren't held, so the app opens right away. At boot, Lumen opens itself as soon as the TV has started.
 
 This reliably keeps Amazon's home screen off the screen in testing, but it's a reaction, not a block: on a slow frame you might catch a flicker. The only way to remove Amazon's launcher outright is root, which this project does not do.
 
 ### On Fire OS 6
 
-Fire OS 6 never starts a third-party accessibility service, and keeps Home's broadcasts to Amazon's own apps. So there FireFrame watches the system log instead (`scripts/fireframe.sh install` grants it `READ_LOGS` and the overlay permission): Amazon's launcher coming to the front, and the new intent it gets on every Home press. It covers it with the same overlay and opens FireFrame behind it.
+Fire OS 6 never starts a third-party accessibility service, and keeps Home's broadcasts to Amazon's own apps. So there Lumen watches the system log instead (`scripts/lumen.sh install` grants it `READ_LOGS` and the overlay permission): Amazon's launcher coming to the front, and the new intent it gets on every Home press. It covers it with the same overlay and opens Lumen behind it.
 
 Two differences from Fire OS 7:
 - An app picked on the overlay in the 5 seconds after Home opens when those 5 seconds are up, since pressing Amazon's tiles needs the accessibility service.
-- Back on Amazon's home screen brings FireFrame back. Many TV remotes, which reach the stick over HDMI-CEC, keep Home for the TV and never pass it on, so Back is the way out of Amazon's home screen there.
+- Back on Amazon's home screen brings Lumen back. Many TV remotes, which reach the stick over HDMI-CEC, keep Home for the TV and never pass it on, so Back is the way out of Amazon's home screen there.
 
-Amazon's launcher still runs in the background, using about 35 MB instead of 140 MB. To get to it, open Settings on FireFrame's top right and pick "Amazon home screen".
+Amazon's launcher still runs in the background, using about 35 MB instead of 140 MB. To get to it, open Settings on Lumen's top right and pick "Amazon home screen".
 
 ## More wallpapers without a rebuild
 
-Upload a JPEG, PNG or WebP (5 MB at most) to the `wallpapers/` folder of the `fireframe` bucket in Supabase Storage. Within 15 minutes of the home screen coming up, FireFrame downloads it and adds it to the picture button's cycle, after your own photo and before the built-in ones. The caption is the file name: `blue-hour.jpg` shows as "Blue Hour". Replacing a file updates it on the TV, deleting it removes it, and a file named like a built-in one (`midnight.jpg`) takes its place. Downloaded wallpapers stay on the TV, so they still work offline.
+Upload a JPEG, PNG or WebP (5 MB at most) to the `wallpapers/` folder of the `fireframe` bucket in Supabase Storage. Within 15 minutes of the home screen coming up, Lumen downloads it and adds it to the picture button's cycle, after your own photo and before the built-in ones. The caption is the file name: `blue-hour.jpg` shows as "Blue Hour". Replacing a file updates it on the TV, deleting it removes it, and a file named like a built-in one (`midnight.jpg`) takes its place. Downloaded wallpapers stay on the TV, so they still work offline.
 
 ## Your own wallpaper
 
@@ -178,17 +180,17 @@ To bundle a wallpaper in the APK, drop the image into `app/assets/wallpapers`, t
 ./scripts/add-wallpaper.sh "My Wallpaper.png"
 ```
 
-The script registers a picker entry, prepares a JPEG, builds `out/fireframe.apk`, and installs and selects the wallpaper on your Fire TV. The TV screenshot is saved in `screenshots/`. Source images keep their appearance. A filename that maps to an existing picker entry updates that entry. Before any JPEG is overwritten, its previous image is saved in `wallpaper-originals/`.
+The script registers a picker entry, prepares a JPEG, builds `out/lumen.apk`, and installs and selects the wallpaper on your Fire TV. The TV screenshot is saved in `screenshots/`. Source images keep their appearance. A filename that maps to an existing picker entry updates that entry. Before any JPEG is overwritten, its previous image is saved in `wallpaper-originals/`.
 
-The script uses the only connected ADB device, or the address saved with `git config --local fireframe.device IP:5555`. Use the same signing key as the installed APK. Set `KEYSTORE` or save its path with `git config --local fireframe.keystore /path/to/key.jks`. Use `./scripts/add-wallpaper.sh --build-only "My Wallpaper.png"` to stop after building.
+The script uses the only connected ADB device, or the address saved with `git config --local lumen.device IP:5555`. Use the same signing key as the installed APK. Set `KEYSTORE` or save its path with `git config --local lumen.keystore /path/to/key.jks`. Use `./scripts/add-wallpaper.sh --build-only "My Wallpaper.png"` to stop after building.
 
 To preview a photo on the TV without bundling it:
 
 ```sh
-./scripts/fireframe.sh wallpaper 192.168.1.50 ~/Pictures/beach.jpg
+./scripts/lumen.sh wallpaper 192.168.1.50 ~/Pictures/beach.jpg
 ```
 
-The photo is resized to 1080p and becomes the wallpaper. The picture button on FireFrame cycles through it and the built-in ones.
+The photo is resized to 1080p and becomes the wallpaper. The picture button on Lumen cycles through it and the built-in ones.
 
 ## Capture the TV screen
 
@@ -196,26 +198,26 @@ The photo is resized to 1080p and becomes the wallpaper. The picture button on F
 ./scripts/screenshot.sh
 ```
 
-This saves the current Fire TV screen as a PNG in `screenshots/` without opening or navigating the launcher. Names use your Mac's local time in day-month-year order, for example `fireframe-27-11-2026_07-12-30.png`. The script uses the saved Firestick address or the only connected ADB device. Pass an address such as `192.168.1.50:5555` to choose a device explicitly.
+This saves the current Fire TV screen as a PNG in `screenshots/` without opening or navigating the launcher. Names use your Mac's local time in day-month-year order, for example `lumen-27-11-2026_07-12-30.png`. The script uses the saved Firestick address or the only connected ADB device. Pass an address such as `192.168.1.50:5555` to choose a device explicitly.
 
 ## Updating
 
-FireFrame checks this repo for a new release once a day. When there is one, it tells you on the home screen, and **Update to FireFrame x.y.z** shows up in Settings at the top right. Pick it, then choose Install when the TV asks. Amazon's home screen shows for a couple of seconds while Android swaps the app, then FireFrame comes back on its own with your dock, wallpaper and Home button as they were.
+Lumen checks this repo for a new release once a day. When there is one, it tells you on the home screen, and **Update to Lumen x.y.z** shows up in Settings at the top right. Pick it, then choose Install when the TV asks. Amazon's home screen shows for a couple of seconds while Android swaps the app, then Lumen comes back on its own with your dock, wallpaper and Home button as they were.
 
 Fire OS asks for that one OK on every app install outside Amazon's Appstore, so updates can't be fully silent without root.
 
-On FireFrame 1.0.0 or 1.0.1, which came before the updater, update by hand once:
+For an older installation without the updater, update by hand:
 
 ```sh
 git pull
-./scripts/fireframe.sh install 192.168.1.50
+./scripts/lumen.sh install 192.168.1.50
 ```
 
 ## Undo
 
 ```sh
-./scripts/fireframe.sh undo 192.168.1.50               # turn every app back on, give Home back to Amazon
-./scripts/fireframe.sh undo 192.168.1.50 --uninstall   # and remove FireFrame
+./scripts/lumen.sh undo 192.168.1.50               # turn every app back on, give Home back to Amazon
+./scripts/lumen.sh undo 192.168.1.50 --uninstall   # and remove Lumen
 ```
 
 The list of what was turned off is saved on the TV as well as in this folder, so undo works from any computer. When you're done, turn ADB debugging off in Developer Options.
@@ -233,10 +235,10 @@ The list of what was turned off is saved on the TV as well as in this folder, so
 ## FAQ
 
 **Can I change the Fire TV launcher without root?**
-Not officially. Since 2023 Fire OS ignores the default home setting and blocks disabling Amazon's launcher. FireFrame gets the same result with an accessibility overlay, explained above.
+Not officially. Since 2023 Fire OS ignores the default home setting and blocks disabling Amazon's launcher. Lumen gets the same result with an accessibility overlay, explained above.
 
 **How do I remove ads from the Fire TV home screen?**
-Replace the home screen. Ads live in Amazon's launcher, so with FireFrame in front you don't see them. `./scripts/fireframe.sh debloat` also turns off the ad services themselves.
+Replace the home screen. Ads live in Amazon's launcher, so with Lumen in front you don't see them. `./scripts/lumen.sh debloat` also turns off the ad services themselves.
 
 **Why is my Fire TV Stick so slow?**
 Memory. A Fire TV Stick HD has under 1 GB, and out of the box Amazon keeps Prime Video, Alexa, a recommendation service and a content tracker loaded, and wakes streaming apps in the background for the Live tab. On the test stick that took free memory down to about 220 MB.
@@ -248,7 +250,7 @@ It only disables apps, never deletes them, and it never touches the launcher, Se
 Yes, unless you turn off the `alexa` group.
 
 **Will an Amazon update break it?**
-It could. If Home stops opening FireFrame after an update, run `./scripts/fireframe.sh install <tv-ip>` again. Open an issue with your Fire OS version if that doesn't fix it.
+It could. If Home stops opening Lumen after an update, run `./scripts/lumen.sh install <tv-ip>` again. Open an issue with your Fire OS version if that doesn't fix it.
 
 ## Inside
 
@@ -256,19 +258,19 @@ It could. If Home stops opening FireFrame after an update, run `./scripts/firefr
 | --- | --- |
 | `app/src/.../HomeScreen.java` | the whole home screen, one view in plain Java |
 | `app/src/.../HomeService.java` | the Home button: overlay plus redirect |
-| `app/src/.../MainActivity.java` | FireFrame as an app, and the boot receiver |
+| `app/src/.../MainActivity.java` | Lumen as an app, and the boot receiver |
 | `app/src/.../Updater.java` | checks GitHub releases and installs updates |
 | `scripts/build.sh` | builds the APK with the SDK's own tools, no Gradle, in about ten seconds |
 | `scripts/build-and-install.sh` | builds, updates, and verifies an existing Fire TV installation |
-| `scripts/fireframe.sh` | install, debloat, wallpaper, memory and undo |
+| `scripts/lumen.sh` | install, debloat, wallpaper, memory and undo |
 | `scripts/add-wallpaper.sh` | bundles a wallpaper and builds and installs the APK |
 | `scripts/screenshot.sh` | saves a timestamped capture of the TV screen |
 | `debloat.txt` | every package the debloat can turn off, with notes |
 
 ## Credits
 
-FireFrame borrows ideas from two projects. [CleanFrame](https://github.com/nthnclrk/CleanFrame) by @nthnclrk did the look, a photo with a glass dock, for Samsung's The Frame. [TV Detox](https://github.com/Ansub/tv-detox) by @Ansub did an agent-run cleanup for Android TV, and FireFrame's build script follows its approach.
+Lumen borrows ideas from two projects. [CleanFrame](https://github.com/nthnclrk/CleanFrame) by @nthnclrk did the look, a photo with a glass dock, for Samsung's The Frame. [TV Detox](https://github.com/Ansub/tv-detox) by @Ansub did an agent-run cleanup for Android TV, and Lumen's build script follows its approach.
 
-Fonts, icons and photos keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). FireFrame isn't affiliated with Amazon or any streaming service.
+Fonts, icons and photos keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Lumen isn't affiliated with Amazon or any streaming service.
 
 MIT licensed. See [LICENSE](LICENSE).

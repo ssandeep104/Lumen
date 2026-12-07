@@ -1,6 +1,6 @@
 # Third-party notices
 
-FireFrame's own code is MIT licensed (see [LICENSE](LICENSE)). These bundled assets keep their own terms.
+Lumen's own code is MIT licensed (see [LICENSE](LICENSE)). These bundled assets keep their own terms.
 
 | Asset | Source | License |
 | --- | --- | --- |

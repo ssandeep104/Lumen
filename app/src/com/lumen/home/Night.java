@@ -1,11 +1,11 @@
-package com.fireframe.home;
+package com.lumen.home;
 
 import android.view.View;
 import android.widget.FrameLayout;
 import java.util.Calendar;
 
 // Night mode: a dark, warm veil over the whole home screen (menus included). Turned on with the moon
-// button, or by a schedule (10 PM to 6 AM) switched on in Settings. Ported from dyascj/FireFrame 1.2.0.
+// button, or by a schedule (10 PM to 6 AM) switched on in Settings. Ported from dyascj/Lumen 1.2.0.
 final class Night {
     static final String[] STRENGTHS = {"Light", "Medium", "Strong"};
     static final float[] ALPHAS = {0.28f, 0.42f, 0.58f};

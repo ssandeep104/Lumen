@@ -1,4 +1,4 @@
-package com.fireframe.home;
+package com.lumen.home;
 
 import android.content.Context;
 import android.graphics.BitmapFactory;
@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.Set;
 
 // The wallpaper catalog, one per process, shared by the app and the overlay. In picture-button order:
-// your own photo (scripts/fireframe.sh wallpaper), then wallpapers from the Supabase Storage bucket,
+// your own photo (scripts/lumen.sh wallpaper), then wallpapers from the Supabase Storage bucket,
 // and only when neither exists, the bundled fallback in assets/wallpapers/list.tsv.
 //
 // Remote wallpapers: the bucket's wallpapers/ folder is listed at most every 15 minutes (from
@@ -43,6 +43,7 @@ import java.util.Set;
 class Wallpapers {
     static final String SUPABASE = "https://akfjzpygkodeiuziykdk.supabase.co";
     static final String KEY = "sb_publishable_dQhxGv4ZXKdM0Mq51nMi9Q_dqQgNYJ8"; // publishable: safe to ship
+    // Keep the existing storage bucket: the separate portal and uploaded photos still use it.
     static final String BUCKET = "fireframe", FOLDER = "wallpapers/";
     static final String LIST_URL = SUPABASE + "/storage/v1/object/list/" + BUCKET;
     static final String FILE_URL = SUPABASE + "/storage/v1/object/public/" + BUCKET + "/" + FOLDER;
@@ -239,7 +240,7 @@ class Wallpapers {
         h.setRequestProperty("apikey", KEY);
         h.setRequestProperty("Authorization", "Bearer " + KEY);
         h.setRequestProperty("Content-Type", "application/json");
-        h.setRequestProperty("User-Agent", "FireFrame");
+        h.setRequestProperty("User-Agent", "Lumen");
         h.setConnectTimeout(15000);
         h.setReadTimeout(30000);
         try {
@@ -272,7 +273,7 @@ class Wallpapers {
         HttpURLConnection h = null;
         try {
             h = (HttpURLConnection) new URL(FILE_URL + URLEncoder.encode(r.name, "UTF-8").replace("+", "%20")).openConnection();
-            h.setRequestProperty("User-Agent", "FireFrame");
+            h.setRequestProperty("User-Agent", "Lumen");
             h.setConnectTimeout(15000);
             h.setReadTimeout(30000);
             if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());

@@ -1,4 +1,4 @@
-package com.fireframe.home;
+package com.lumen.home;
 
 // The night schedule's rule, kept apart from Look so test.sh can check it with plain javac.
 final class NightMath {

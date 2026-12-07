@@ -28,7 +28,7 @@ signature=$(od -An -v -tx1 -N 8 "$capture" | tr -d '[:space:]')
 [ "$signature" = 89504e470d0a1a0a ] || fail "The Firestick did not return a PNG screenshot."
 
 # Allocate a new filename even when another capture starts in the same second.
-stem=$folder/fireframe-$stamp
+stem=$folder/lumen-$stamp
 target=$stem.png
 suffix=1
 until ln "$capture" "$target" 2>/dev/null; do

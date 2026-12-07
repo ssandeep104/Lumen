@@ -1,4 +1,4 @@
-package com.fireframe.home;
+package com.lumen.home;
 
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
@@ -170,7 +170,7 @@ public class HomeScreen extends FrameLayout {
     static int dockVersion;
     static int lastDock; // the dock app last focused, in either copy
     int seenDockVersion = -1;
-    static int photoVersion; // bumped when scripts/fireframe.sh wallpaper sends a new photo
+    static int photoVersion; // bumped when scripts/lumen.sh wallpaper sends a new photo
     int seenPhotoVersion;
 
     // The wallpaper and its blur, shared by the app and the overlay so they're decoded once.
@@ -215,7 +215,7 @@ public class HomeScreen extends FrameLayout {
         super(c);
         alive.add(this);
         ctx = c;
-        prefs = ctx.getSharedPreferences("fireframe", Context.MODE_PRIVATE);
+        prefs = ctx.getSharedPreferences("lumen", Context.MODE_PRIVATE);
         Wallpapers.load(ctx);
         pm = ctx.getPackageManager();
         DisplayMetrics dm = new DisplayMetrics();
@@ -409,7 +409,7 @@ public class HomeScreen extends FrameLayout {
         super.onDetachedFromWindow();
     }
 
-    // scripts/fireframe.sh wallpaper starts the app with --es wallpaper custom (or a bundled name), and
+    // scripts/lumen.sh wallpaper starts the app with --es wallpaper custom (or a bundled name), and
     // --es from <photo in /data/local/tmp>: since Android 11 adb can't write into the app's folder.
     void applyExtras(Intent intent) {
         String w = intent == null ? null : intent.getStringExtra("wallpaper");
@@ -431,7 +431,7 @@ public class HomeScreen extends FrameLayout {
     // (the app or the overlay) or by installs and uninstalls. reset: Home was pressed, so close any
     // menus and go back to the dock.
     void onShown(boolean reset) {
-        Updater.check(ctx, () -> showCaption("FireFrame " + Updater.available(ctx) + " is out. Update it from Settings, top right."));
+        Updater.check(ctx, () -> showCaption("Lumen " + Updater.available(ctx) + " is out. Update it from Settings, top right."));
         Weather.refresh(ctx);
         Wallpapers.refresh(ctx, prefs.getString("wallpaper", null)); // Supabase, at most every 15 minutes
         if (reset) while (!layers.isEmpty()) closeLayer();
@@ -1603,7 +1603,7 @@ public class HomeScreen extends FrameLayout {
         items.add("Night schedule  ·  " + (night.schedule() ? "10 PM to 6 AM" : "Off"));
         items.add("Night strength  ·  " + Night.STRENGTHS[night.strength()]);
         final String update = Updater.available(ctx);
-        if (update != null) items.add("Update to FireFrame " + update);
+        if (update != null) items.add("Update to Lumen " + update);
         menu(anchor, items.toArray(new String[0]), which -> {
             if (which == 0) {
                 HomeService.pause(true);
@@ -1617,7 +1617,7 @@ public class HomeScreen extends FrameLayout {
             } else if (which == nightAt + 1) {
                 night.nextStrength();
             } else if (update != null && which == items.size() - 1) {
-                showCaption("Downloading FireFrame " + update + "…");
+                showCaption("Downloading Lumen " + update + "…");
                 Updater.install(ctx, () -> showCaption("Couldn't download the update. Check the Wi-Fi and try again."));
             } else {
                 HomeService.pause(false);
@@ -2017,7 +2017,7 @@ public class HomeScreen extends FrameLayout {
     // ---- Wallpaper ----
 
     File customWallpaper() {
-        return Wallpapers.customFile(ctx); // scripts/fireframe.sh wallpaper pushes a photo here
+        return Wallpapers.customFile(ctx); // scripts/lumen.sh wallpaper pushes a photo here
     }
 
     // Your photo, then remote (downloaded) wallpapers, then the bundled ones. See Wallpapers.

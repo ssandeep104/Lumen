@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build and update FireFrame on a TV that already opens FireFrame from Home.
+# Build and update Lumen on a TV that already opens Lumen from Home.
 set -eu
 script_dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
 cd "$script_dir/.."
@@ -15,6 +15,6 @@ esac
 . "$script_dir/adb-common.sh"
 setup_adb "${1:-}"
 "$script_dir/build.sh"
-apk=out/fireframe.apk
-install_fireframe "$apk"
+apk=out/lumen.apk
+install_lumen "$apk"
 printf 'Installed and verified: %s\n' "$apk"
