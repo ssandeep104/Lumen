@@ -25,6 +25,29 @@ setup_adb() {
 
 tv() { "$adb" -s "$device" "$@"; }
 
+# Turn on Lumen's Home button service (an accessibility service) without disturbing other enabled
+# accessibility services: append it if it's missing, leave the list alone if it's already there.
+# Safe to run again. Uses `tv shell`, like the rest of this file.
+HOME_SVC=com.lumen.home/com.lumen.home.HomeService
+home_on() {
+  cur=$(tv shell settings get secure enabled_accessibility_services </dev/null | tr -d '\r')
+  if printf '%s\n' "$cur" | tr ':' '\n' | grep -q -x -e "$HOME_SVC" -e 'com.lumen.home/.HomeService'; then
+    :
+  elif [ -z "$cur" ] || [ "$cur" = null ]; then
+    tv shell settings put secure enabled_accessibility_services "$HOME_SVC" </dev/null
+  else
+    tv shell settings put secure enabled_accessibility_services "$cur:$HOME_SVC" </dev/null
+  fi
+  tv shell settings put secure accessibility_enabled 1 </dev/null
+}
+
+# Lets Lumen turn its Home button service back on by itself if it gets switched off
+# (MainActivity.keepHomeButtonOn). Stays granted across updates.
+grant_home_self_heal() {
+  tv shell pm grant com.lumen.home android.permission.WRITE_SECURE_SETTINGS </dev/null >/dev/null 2>&1 ||
+    printf '%s\n' "Note: couldn't grant WRITE_SECURE_SETTINGS, so Lumen won't re-enable its Home button service by itself." >&2
+}
+
 install_lumen() (
   apk=$1
   shift
@@ -48,6 +71,10 @@ install_lumen() (
     tv shell pm disable-user --user 0 com.fireframe.home >/dev/null ||
       fail "Lumen installed, but the old FireFrame launcher could not be disabled."
   fi
+
+  # Take over the Home button on every install and update, not only on a first install.
+  home_on
+  grant_home_self_heal
 
   tv shell am start -W -n "$package/.MainActivity" "$@"
   tv shell input keyevent KEYCODE_HOME

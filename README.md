@@ -121,7 +121,7 @@ To rebuild and update an already configured Fire TV, run:
 ./scripts/build-and-install.sh
 ```
 
-It builds a fresh APK, installs it, and checks that Home opens Lumen. It uses the saved Firestick address or the only connected ADB device. You can pass an address such as `192.168.1.50:5555` to choose the device. The build uses the configured `lumen.keystore` Git setting or the `KEYSTORE` environment variable so updates use the same signing key as the installed app. Existing `fireframe.keystore` and `fireframe.device` Git settings remain supported during migration.
+It builds a fresh APK, installs it, turns on the Home button service, and checks that Home opens Lumen. It uses the saved Firestick address or the only connected ADB device. You can pass an address such as `192.168.1.50:5555` to choose the device. The build uses the configured `lumen.keystore` Git setting or the `KEYSTORE` environment variable so updates use the same signing key as the installed app. Existing `fireframe.keystore` and `fireframe.device` Git settings remain supported during migration.
 
 Prefer not to build? Download the APK from [Releases](https://github.com/ssandeep104/Lumen/releases/latest), copy it to `out/lumen.apk` in your clone, and run `./scripts/lumen.sh install <ip>`. The script installs it and turns on the Home button service.
 
@@ -167,6 +167,42 @@ Two differences from Fire OS 7:
 - Back on Amazon's home screen brings Lumen back. Many TV remotes, which reach the stick over HDMI-CEC, keep Home for the TV and never pass it on, so Back is the way out of Amazon's home screen there.
 
 Amazon's launcher still runs in the background, using about 35 MB instead of 140 MB. To get to it, open Settings on Lumen's top right and pick "Amazon home screen".
+
+## Home button
+
+On Fire OS 7 and 8, Lumen takes the Home button through its accessibility service, **Lumen Home button** (`com.lumen.home/.HomeService`). Fire OS won't let a third-party launcher be the default home screen, so Lumen can't just register as Home. Instead, the service notices when Amazon's launcher opens and covers it with Lumen, as described above. If the service is off, Home goes to Amazon's home screen.
+
+Every install path turns it on: `./scripts/lumen.sh install <ip>`, `./scripts/build-and-install.sh` and `./scripts/add-wallpaper.sh`. They add Lumen to the enabled accessibility services without removing any others, and they can be run again safely. They also grant Lumen `WRITE_SECURE_SETTINGS`, so Lumen puts the service back by itself if it ever gets switched off.
+
+To turn it on by hand, once, from a computer with adb:
+
+```sh
+adb connect 192.168.0.110:5555
+adb shell settings get secure enabled_accessibility_services
+```
+
+If that prints nothing or `null`:
+
+```sh
+adb shell settings put secure enabled_accessibility_services com.lumen.home/com.lumen.home.HomeService
+```
+
+If it lists other services, add Lumen after them with a colon instead, for example `other.pkg/other.pkg.Service:com.lumen.home/com.lumen.home.HomeService`. Then:
+
+```sh
+adb shell settings put secure accessibility_enabled 1
+adb shell pm grant com.lumen.home android.permission.WRITE_SECURE_SETTINGS
+```
+
+To check it:
+
+```sh
+adb shell settings get secure enabled_accessibility_services
+adb shell dumpsys accessibility | grep -i lumen
+adb shell input keyevent KEYCODE_HOME
+```
+
+The first command should list `com.lumen.home/com.lumen.home.HomeService`, and the second should show Lumen's service as bound. After the third, Lumen should be on screen. `./scripts/lumen.sh undo <ip>` turns the service off again.
 
 ## More wallpapers without a rebuild
 

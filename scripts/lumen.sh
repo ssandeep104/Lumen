@@ -52,13 +52,17 @@ memory() {
   tv cat /proc/meminfo | awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf "Free memory: %d MB of %d MB\n", a/1024, t/1024}'
 }
 
+# Turn on Lumen's Home button service without disturbing other enabled accessibility services:
+# append it if it's missing, leave the list alone if it's already there. Safe to run again.
 home_on() {
   cur=$(tv settings get secure enabled_accessibility_services)
-  case "$cur" in
-    *"$SVC"*) ;;
-    ""|null) tv settings put secure enabled_accessibility_services "$SVC" ;;
-    *) tv settings put secure enabled_accessibility_services "$cur:$SVC" ;;
-  esac
+  if echo "$cur" | tr ':' '\n' | grep -q -x -e "$SVC" -e "$PKG/.HomeService"; then
+    :
+  elif [ -z "$cur" ] || [ "$cur" = null ]; then
+    tv settings put secure enabled_accessibility_services "$SVC"
+  else
+    tv settings put secure enabled_accessibility_services "$cur:$SVC"
+  fi
   tv settings put secure accessibility_enabled 1
 }
 
@@ -79,6 +83,9 @@ install)
   fi
   home_on
   if [ "$(tv getprop ro.build.version.sdk)" -ge 26 ]; then
+    # Lets Lumen turn its Home button service back on by itself if it gets switched off.
+    tv pm grant $PKG android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1 ||
+      echo "Note: couldn't grant WRITE_SECURE_SETTINGS, so Lumen won't re-enable its Home button service by itself."
     tv appops set $PKG REQUEST_INSTALL_PACKAGES allow # so "Update" in Lumen's settings can install updates
   else
     # Fire OS 6 never starts HomeService, so Lumen watches for Home itself: see HomeWatcher.
@@ -158,6 +165,8 @@ undo)
   fi
   for k in window_animation_scale transition_animation_scale animator_duration_scale; do tv settings put global $k 1; done
   home_off
+  # Otherwise Lumen would turn its Home button service back on the next time it opens.
+  tv pm revoke $PKG android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1 || true
   if [ "$(tv getprop ro.build.version.sdk)" -lt 26 ]; then
     tv pm revoke $PKG android.permission.READ_LOGS >/dev/null 2>&1
     tv am force-stop $PKG >/dev/null 2>&1
