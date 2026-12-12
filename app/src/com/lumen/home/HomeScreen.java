@@ -44,10 +44,12 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.provider.Settings;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -197,10 +199,21 @@ public class HomeScreen extends FrameLayout {
 
     final Context ctx;
 
-    // One bitmap per app, at the tile's pixel size, shared by the dock, the drawer and both
-    // screens (the app and the overlay). Launcher drawables stay full size for as long as a view
-    // holds them, which is where the extra graphics memory came from.
-    static final Map<String, Bitmap> iconCache = new HashMap<>();
+    // One bitmap per app per size, shared by the dock, the drawer and both screens (the app and the
+    // overlay). The dock draws 256x144 cards and the drawer 312x175 ones, so keying by package alone
+    // meant the drawer rebuilt every card it needed on the UI thread each time it opened. Access
+    // order makes this an LRU; the eldest entries leave the map but are never recycled, because a
+    // view may still be drawing one. Launcher drawables stay full size for as long as a view holds
+    // them, which is where the extra graphics memory came from.
+    static final String TAG = "Lumen";
+    static final int ICON_CACHE_MAX = 120;
+    static final Map<String, Bitmap> iconCache = new LinkedHashMap<String, Bitmap>(32, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> eldest) { return size() > ICON_CACHE_MAX; }
+    };
+    static String cardKey(String p, int w, int h) { return p + "@" + w + "x" + h; }
+    static String cardPkg(String key) { int i = key.indexOf('@'); return i < 0 ? key : key.substring(0, i); }
+    static volatile boolean prewarming;
+    boolean prewarmPosted;
     static final List<HomeScreen> alive = new ArrayList<>();
     final Paint iconPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     Set<String> drawerIcons;
@@ -435,6 +448,7 @@ public class HomeScreen extends FrameLayout {
         Weather.refresh(ctx);
         Wallpapers.refresh(ctx, prefs.getString("wallpaper", null)); // Supabase, at most every 15 minutes
         Night.publish(); // the other copy (app or overlay) may have changed the setting
+        if (!prewarmPosted) { prewarmPosted = true; MAIN.postDelayed(this::prewarmDrawer, 2500); }
         if (reset) while (!layers.isEmpty()) closeLayer();
         if (!wallpaperKey().equals(shownWallpaper) || seenPhotoVersion != photoVersion) showWallpaper(wallpaperKey());
         if ((appsChanged || seenDockVersion != dockVersion) && layers.isEmpty()) buildDock();
@@ -627,9 +641,12 @@ public class HomeScreen extends FrameLayout {
 
     // One 16:9 card per app, decoded at the size it is drawn (256x144 at 1080p).
     Bitmap cardBitmap(String pkg, int w, int h) {
-        Bitmap b = iconCache.get(pkg);
-        if (b != null && !b.isRecycled() && b.getWidth() == w && b.getHeight() == h) return b;
-        b = makeCard(pkg, w, h, Math.max(1, px(CARD_RADIUS)));
+        final String key = cardKey(pkg, w, h);
+        synchronized (iconCache) {
+            Bitmap hit = iconCache.get(key);
+            if (hit != null && !hit.isRecycled() && hit.getWidth() == w && hit.getHeight() == h) return hit;
+        }
+        Bitmap b = makeCard(pkg, w, h, Math.max(1, px(CARD_RADIUS)));
         if (b == null) return null;
         // A faint light edge, so dark cards still read as cards on a dark or busy wallpaper.
         Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -640,7 +657,7 @@ public class HomeScreen extends FrameLayout {
         float r = Math.max(1, px(CARD_RADIUS)) - sw / 2;
         new Canvas(b).drawRoundRect(new RectF(sw / 2, sw / 2, w - sw / 2, h - sw / 2), r, r, edge);
         b.prepareToDraw();
-        iconCache.put(pkg, b);
+        synchronized (iconCache) { iconCache.put(key, b); }
         return b;
     }
 
@@ -1185,11 +1202,13 @@ public class HomeScreen extends FrameLayout {
             keep.addAll(h.dock);
             if (h.drawerIcons != null) keep.addAll(h.drawerIcons);
         }
-        List<String> drop = new ArrayList<>();
-        for (String p : iconCache.keySet()) if (!keep.contains(p)) drop.add(p);
-        for (int i = 0; i < drop.size(); i++) {
-            Bitmap b = iconCache.remove(drop.get(i));
-            if (b != null && !b.isRecycled()) b.recycle();
+        synchronized (iconCache) {
+            List<String> drop = new ArrayList<>();
+            for (String key : iconCache.keySet()) if (!keep.contains(cardPkg(key))) drop.add(key);
+            for (int i = 0; i < drop.size(); i++) {
+                Bitmap b = iconCache.remove(drop.get(i));
+                if (b != null && !b.isRecycled()) b.recycle();
+            }
         }
     }
 
@@ -1918,6 +1937,38 @@ public class HomeScreen extends FrameLayout {
     // inside the home screen's 60px side margins: 5 x 312 + 4 x 60 = 1800 = 1920 - 2 x 60. Labels are
     // always shown. The rows scroll, and the focused card is always scrolled fully into view.
     static final int DRAWER_COLS = 5, DRAWER_W = 312, DRAWER_TILE_H = 227, DRAWER_GAP = 60, DRAWER_TOP = 168;
+
+    // The drawer's cards are 312x175 and the dock's 256x144, so the first drawer open had to build
+    // every card it did not already have on the UI thread, dropping frames while it did. Once the
+    // home screen has settled, build the missing drawer-sized cards on a background thread: the
+    // cache is the only shared state and it is guarded, so the drawer just finds finished bitmaps.
+    void prewarmDrawer() {
+        if (prewarming || drawerLayer != null) return;
+        prewarming = true;
+        final Map<String, String> apps = installed();
+        final int w = px(DRAWER_W), h = px(DRAWER_W * 9 / 16);
+        Thread t = new Thread(() -> {
+            long started = System.currentTimeMillis();
+            int made = 0;
+            try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                for (String p : apps.keySet()) {
+                    synchronized (iconCache) {
+                        Bitmap have = iconCache.get(cardKey(p, w, h));
+                        if (have != null && !have.isRecycled()) continue;
+                    }
+                    if (cardBitmap(p, w, h) != null) made++;
+                }
+            } catch (Throwable e) {
+                Log.w(TAG, "Could not prewarm the drawer's cards", e);
+            } finally {
+                Log.i(TAG, "Prewarmed " + made + " drawer cards in " + (System.currentTimeMillis() - started) + " ms");
+                prewarming = false;
+            }
+        }, "lumen-drawer-cards");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
 
     void openDrawer(View anchor) {
         FrameLayout layer = new FrameLayout(ctx);
