@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.lumen.home" android:versionCode="19" android:versionName="1.3.3">
+    package="com.lumen.home" android:versionCode="20" android:versionName="1.3.4">
     <uses-sdk android:minSdkVersion="22" android:targetSdkVersion="34" />
     <!-- Android 11+ only shows a launcher the apps it asks for. -->
     <queries>

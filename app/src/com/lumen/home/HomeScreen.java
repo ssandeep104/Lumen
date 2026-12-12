@@ -213,6 +213,9 @@ public class HomeScreen extends FrameLayout {
     static String cardKey(String p, int w, int h) { return p + "@" + w + "x" + h; }
     static String cardPkg(String key) { int i = key.indexOf('@'); return i < 0 ? key : key.substring(0, i); }
     static volatile boolean prewarming;
+    // Drawer-sized cards already built once in this process. Both copies (the app and the overlay)
+    // share it, so whichever shows up second skips the pass instead of rebuilding and re-logging it.
+    static final Set<String> prewarmed = new HashSet<>();
     boolean prewarmPosted;
     static final List<HomeScreen> alive = new ArrayList<>();
     final Paint iconPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
@@ -1944,8 +1947,11 @@ public class HomeScreen extends FrameLayout {
     // cache is the only shared state and it is guarded, so the drawer just finds finished bitmaps.
     void prewarmDrawer() {
         if (prewarming || drawerLayer != null) return;
-        prewarming = true;
         final Map<String, String> apps = installed();
+        synchronized (prewarmed) {
+            if (prewarmed.containsAll(apps.keySet())) return; // nothing new since the last pass
+        }
+        prewarming = true;
         final int w = px(DRAWER_W), h = px(DRAWER_W * 9 / 16);
         Thread t = new Thread(() -> {
             long started = System.currentTimeMillis();
@@ -1962,6 +1968,7 @@ public class HomeScreen extends FrameLayout {
             } catch (Throwable e) {
                 Log.w(TAG, "Could not prewarm the drawer's cards", e);
             } finally {
+                synchronized (prewarmed) { prewarmed.addAll(apps.keySet()); }
                 Log.i(TAG, "Prewarmed " + made + " drawer cards in " + (System.currentTimeMillis() - started) + " ms");
                 prewarming = false;
             }
