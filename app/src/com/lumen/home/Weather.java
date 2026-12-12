@@ -62,6 +62,7 @@ class Weather {
                 .putFloat("geo_lat", (float) place.lat).putFloat("geo_lon", (float) place.lon)
                 .remove("weather_line").remove("weather_at").remove("weather_temp").remove("weather_word")
                 .remove("weather_hi").remove("weather_lo").apply();
+        HomeScreen.publishClock();
     }
 
     static volatile boolean busy;

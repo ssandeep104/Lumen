@@ -42,8 +42,14 @@ public class HomeService extends AccessibilityService {
     WindowManager wm;
     WindowManager.LayoutParams lp;
     HomeScreen overlay;
-    boolean added, showing, hideWhenMenusClose;
+    boolean added, showing, hideWhenMenusClose, destroyed;
     final Runnable hideNow = this::hide;
+    // If Lumen's activity never draws, don't leave a full-screen focusable window over the TV.
+    final Runnable stuck = () -> {
+        if (!showing) return;
+        android.util.Log.w("Lumen", "Lumen did not draw after Home; uncovering the screen");
+        hide();
+    };
 
     // Amazon's launcher sends this, unguarded, from its own goHome. It can reach us a little before the
     // launcher's window has drawn, so we cover sooner than the accessibility event alone would let us.
@@ -83,6 +89,7 @@ public class HomeService extends AccessibilityService {
         HomeWatcher.appShown();
         HomeService s = running;
         if (s == null || !s.showing) return;
+        s.overlay.removeCallbacks(s.stuck);
         if (s.overlay.layers.isEmpty()) s.hide();
         else s.hideWhenMenusClose = true;
     }
@@ -101,6 +108,7 @@ public class HomeService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         running = this;
+        destroyed = false;
         // The overlay stays attached so the first Home is instant, but at 1×1 while it is hidden.
         // A second full-size hardware window is another set of 1080p buffers plus its own copy of
         // the wallpaper texture, which is most of the graphics memory once icons are small.
@@ -116,6 +124,8 @@ public class HomeService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent intent) {
+        destroyed = true;
+        if (overlay != null) overlay.removeCallbacks(stuck);
         unregisterReceiver(homePressed);
         if (added) wm.removeViewImmediate(overlay);
         added = false;
@@ -150,6 +160,8 @@ public class HomeService extends AccessibilityService {
             if (settingsShown && cls.contains("HomeActivity")) pausedUntil = 0; // Back out of settings
             cover();
         } else if (!IGNORED.contains(p) && !p.equals(getPackageName())) {
+            // Fire OS 6's settings is a package of its own, not a screen in Amazon's launcher.
+            if (forSettings && isSettingsPackage(p)) settingsShown = true;
             if (!keepsPause(p)) pausedUntil = 0; // another app opened
             if (showing) {
                 // Let the app have the remote now, but keep covering until it has drawn its first frame.
@@ -161,14 +173,15 @@ public class HomeService extends AccessibilityService {
 
     // Amazon's home screen opened. Cover it and bring up the Lumen app.
     void cover() {
-        if (paused()) return;
+        if (destroyed || paused()) return;
         show();
+        HomeScreen.closeAllForHome();
         startActivity(new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
     }
 
     void show() {
-        if (overlay == null || !attach()) return;
+        if (destroyed || overlay == null || !attach()) return;
         overlay.removeCallbacks(hideNow);
         boolean appearing = !showing; // Home again: back to the dock, menus closed
         if (appearing) {
@@ -179,11 +192,14 @@ public class HomeService extends AccessibilityService {
         }
         setFocusable(true);
         overlay.onShown(appearing);
+        overlay.removeCallbacks(stuck);
+        overlay.postDelayed(stuck, 7000);
     }
 
     void hide() {
         if (overlay == null || !showing || !added) return;
         overlay.removeCallbacks(hideNow);
+        overlay.removeCallbacks(stuck);
         showing = false;
         hideWhenMenusClose = false;
         overlay.setVisibility(View.GONE);
@@ -206,7 +222,9 @@ public class HomeService extends AccessibilityService {
         int flags = focusable ? SHOWN : HIDDEN;
         if (lp.flags == flags) return;
         lp.flags = flags;
-        wm.updateViewLayout(overlay, lp);
+        try {
+            if (added) wm.updateViewLayout(overlay, lp);
+        } catch (RuntimeException ignored) {}
     }
 
     // Opens an app by pressing its tile on Amazon's launcher, behind the overlay. Amazon's launcher can

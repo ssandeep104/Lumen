@@ -40,6 +40,12 @@ public class HomeWatcher extends Service {
     HomeScreen overlay;
     boolean added, showing, hideWhenMenusClose;
     volatile boolean stopped;
+    // Same fail-safe as HomeService: never leave a focusable overlay over the TV.
+    final Runnable stuck = () -> {
+        if (!showing) return;
+        android.util.Log.w("Lumen", "Lumen did not draw after Home; uncovering the screen");
+        hide();
+    };
     final java.util.List<Process> logcats = new java.util.ArrayList<>();
     String front; // the activity in front, as last seen in the event log
     final Runnable hideNow = this::hide;
@@ -114,6 +120,8 @@ public class HomeWatcher extends Service {
     @Override
     public void onDestroy() {
         stopped = true;
+        main.removeCallbacksAndMessages(null);
+        if (overlay != null) overlay.removeCallbacks(stuck);
         synchronized (logcats) {
             for (Process p : logcats) p.destroy();
         }
@@ -227,6 +235,7 @@ public class HomeWatcher extends Service {
             if (HomeService.settingsShown && cls.contains("HomeActivity")) HomeService.pausedUntil = 0;
             cover();
         } else if (!HomeService.IGNORED.contains(p) && !p.equals(getPackageName())) {
+            if (HomeService.forSettings && HomeService.isSettingsPackage(p)) HomeService.settingsShown = true;
             if (!HomeService.keepsPause(p)) HomeService.pausedUntil = 0;
             if (showing) {
                 setFocusable(false);
@@ -236,14 +245,15 @@ public class HomeWatcher extends Service {
     }
 
     void cover() {
-        if (HomeService.paused()) return;
+        if (stopped || HomeService.paused()) return;
         show();
+        HomeScreen.closeAllForHome();
         startActivity(new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
     }
 
     void show() {
-        if (overlay == null || !attach()) return;
+        if (stopped || overlay == null || !attach()) return;
         overlay.removeCallbacks(hideNow);
         boolean appearing = !showing;
         if (appearing) {
@@ -254,11 +264,14 @@ public class HomeWatcher extends Service {
         }
         setFocusable(true);
         overlay.onShown(appearing);
+        overlay.removeCallbacks(stuck);
+        overlay.postDelayed(stuck, 7000);
     }
 
     void hide() {
         if (overlay == null || !showing || !added) return;
         overlay.removeCallbacks(hideNow);
+        overlay.removeCallbacks(stuck);
         showing = false;
         hideWhenMenusClose = false;
         overlay.setVisibility(View.GONE);
@@ -281,12 +294,15 @@ public class HomeWatcher extends Service {
         int flags = focusable ? HomeService.SHOWN : HomeService.HIDDEN;
         if (lp.flags == flags) return;
         lp.flags = flags;
-        wm.updateViewLayout(overlay, lp);
+        try {
+            if (added) wm.updateViewLayout(overlay, lp);
+        } catch (RuntimeException ignored) {}
     }
 
     static void appShown() {
         HomeWatcher s = running;
         if (s == null || !s.showing) return;
+        s.overlay.removeCallbacks(s.stuck);
         if (s.overlay.layers.isEmpty()) s.hide();
         else s.hideWhenMenusClose = true;
     }

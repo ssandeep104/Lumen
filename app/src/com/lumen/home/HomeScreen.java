@@ -434,6 +434,7 @@ public class HomeScreen extends FrameLayout {
         Updater.check(ctx, () -> showCaption("Lumen " + Updater.available(ctx) + " is out. Update it from Settings, top right."));
         Weather.refresh(ctx);
         Wallpapers.refresh(ctx, prefs.getString("wallpaper", null)); // Supabase, at most every 15 minutes
+        Night.publish(); // the other copy (app or overlay) may have changed the setting
         if (reset) while (!layers.isEmpty()) closeLayer();
         if (!wallpaperKey().equals(shownWallpaper) || seenPhotoVersion != photoVersion) showWallpaper(wallpaperKey());
         if ((appsChanged || seenDockVersion != dockVersion) && layers.isEmpty()) buildDock();
@@ -1995,7 +1996,9 @@ public class HomeScreen extends FrameLayout {
         if (focus != null) focus.requestFocus();
     }
 
-    void closeLayer() {
+    void closeLayer() { closeLayer(false); }
+
+    void closeLayer(boolean forHome) {
         ViewGroup layer = layers.remove(layers.size() - 1);
         boolean drawer = layer == drawerLayer;
         root.removeView(layer);
@@ -2007,7 +2010,16 @@ public class HomeScreen extends FrameLayout {
         else if (layers.isEmpty() && dockRow.getChildCount() > 0) dockRow.getChildAt(0).requestFocus();
         if (layers.isEmpty() && appsChanged) buildDock();
         if (drawer) trimIcons(); // drawer bitmaps that aren't on a dock
-        if (layers.isEmpty() && (ctx instanceof HomeService || ctx instanceof HomeWatcher)) HomeService.menusClosed();
+        if (!forHome && layers.isEmpty() && (ctx instanceof HomeService || ctx instanceof HomeWatcher)) HomeService.menusClosed();
+    }
+
+    // Home was pressed: the app and the overlay each have their own copy, so both drop menus.
+    static void closeAllForHome() {
+        for (int i = 0; i < alive.size(); i++) {
+            HomeScreen h = alive.get(i);
+            while (!h.layers.isEmpty()) h.closeLayer(true);
+            if (h.dockRow.getChildCount() > 0) h.focusDock();
+        }
     }
 
     ViewGroup top() {
@@ -2118,6 +2130,14 @@ public class HomeScreen extends FrameLayout {
     // Every live screen shows the one bitmap, then the previous photo can be freed.
     static void shareWall(String key, Bitmap photo, Bitmap soft) {
         for (int i = 0; i < alive.size(); i++) alive.get(i).useWall(key, photo, soft);
+    }
+
+    // A city change moves the clock's time zone: update every live copy now, not at its next minute.
+    static void publishClock() {
+        for (int i = 0; i < alive.size(); i++) {
+            HomeScreen h = alive.get(i);
+            h.post(h.tick);
+        }
     }
 
     // Frees a wallpaper no screen shows any more, taking it off any fade still holding it first.

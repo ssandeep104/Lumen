@@ -44,7 +44,7 @@ final class Night {
         boolean target = !active();
         if (schedule()) s.prefs.edit().putString("night_ov", (target ? "on" : "off") + (inWindow() ? "1" : "0")).apply();
         else s.prefs.edit().putBoolean("night_on", target).apply();
-        apply();
+        publish();
         s.showCaption(target ? "Night mode on" : "Night mode off");
     }
 
@@ -54,14 +54,19 @@ final class Night {
 
     void nextStrength() {
         s.prefs.edit().putInt("night_strength", (strength() + 1) % STRENGTHS.length).apply();
-        apply();
+        publish();
         s.showCaption("Night strength: " + STRENGTHS[strength()]);
     }
 
     void toggleSchedule() {
         s.prefs.edit().putBoolean("night_schedule", !schedule()).remove("night_ov").apply();
-        apply();
+        publish();
         s.showCaption(schedule() ? "Night mode follows 10 PM to 6 AM" : "Night schedule off");
+    }
+
+    // The app and the overlay are separate HomeScreen copies; both follow the setting.
+    static void publish() {
+        for (int i = 0; i < HomeScreen.alive.size(); i++) HomeScreen.alive.get(i).night.apply();
     }
 
     // Fades the veil in or out and lights the moon while night mode is on.
