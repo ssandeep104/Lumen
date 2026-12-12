@@ -65,7 +65,11 @@ public class HomeWatcher extends Service {
         if (running != null || !wanted(c)) return;
         try {
             c.startService(new Intent(c, HomeWatcher.class));
-        } catch (RuntimeException ignored) {}
+        } catch (RuntimeException e) {
+            // Fire OS 6 brings a dead service back on its own; anything else means Home goes to
+            // Amazon's launcher until the app is opened again, so say so.
+            android.util.Log.w("Lumen", "Could not start watching for Home: " + e);
+        }
     }
 
     final BroadcastReceiver homePressed = new BroadcastReceiver() {
@@ -287,7 +291,11 @@ public class HomeWatcher extends Service {
         lp.height = h;
         try {
             if (added) wm.updateViewLayout(overlay, lp);
-        } catch (RuntimeException ignored) {}
+        } catch (RuntimeException e) {
+            // The window is gone, or the window manager refused the change: the overlay keeps its old
+            // size or focus until the next show. Rare, so it is worth a line in the log.
+            android.util.Log.w("Lumen", "Could not update the overlay's window: " + e);
+        }
     }
 
     void setFocusable(boolean focusable) {
@@ -296,7 +304,11 @@ public class HomeWatcher extends Service {
         lp.flags = flags;
         try {
             if (added) wm.updateViewLayout(overlay, lp);
-        } catch (RuntimeException ignored) {}
+        } catch (RuntimeException e) {
+            // The window is gone, or the window manager refused the change: the overlay keeps its old
+            // size or focus until the next show. Rare, so it is worth a line in the log.
+            android.util.Log.w("Lumen", "Could not update the overlay's window: " + e);
+        }
     }
 
     static void appShown() {

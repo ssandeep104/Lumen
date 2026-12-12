@@ -167,6 +167,10 @@ undo)
   home_off
   # Otherwise Lumen would turn its Home button service back on the next time it opens.
   tv pm revoke $PKG android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1 || true
+  # install also allowed these two appops (updates, and the overlay on Fire OS 6). Clear them, so
+  # nothing of Lumen's stays allowed on the TV after undo.
+  tv appops set $PKG REQUEST_INSTALL_PACKAGES default >/dev/null 2>&1 || true
+  tv appops set $PKG SYSTEM_ALERT_WINDOW default >/dev/null 2>&1 || true
   if [ "$(tv getprop ro.build.version.sdk)" -lt 26 ]; then
     tv pm revoke $PKG android.permission.READ_LOGS >/dev/null 2>&1
     tv am force-stop $PKG >/dev/null 2>&1

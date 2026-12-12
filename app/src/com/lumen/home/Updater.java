@@ -5,7 +5,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
+import android.util.Log;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,6 +29,9 @@ import java.net.URL;
 public class Updater extends BroadcastReceiver {
     static final String LATEST = "https://api.github.com/repos/ssandeep104/Lumen/releases/latest";
     static final long DAY = 24 * 60 * 60 * 1000L;
+    static final long RETRY = 60 * 60 * 1000L;
+    static final String TAG = HomeScreen.TAG;
+    static boolean checking; // the app and the overlay both ask; one check is enough
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("lumen", Context.MODE_PRIVATE);
@@ -36,35 +41,63 @@ public class Updater extends BroadcastReceiver {
     static void check(final Context c, final Runnable found) {
         final SharedPreferences prefs = prefs(c);
         long now = System.currentTimeMillis();
-        if (now - prefs.getLong("update_checked", 0) < DAY) return;
-        prefs.edit().putLong("update_checked", now).apply();
+        // A failed check is worth retrying in an hour: phones tether, hotel Wi-Fi comes up late, and a
+        // TV that was asleep or offline at boot should not lose its update for the whole day.
+        long wait = prefs.getBoolean("update_failed", false) ? RETRY : DAY;
+        if (checking || now - prefs.getLong("update_checked", 0) < wait) return;
+        checking = true;
         new Thread(() -> {
+            boolean failed = true;
             try {
                 JSONObject release = new JSONObject(read(LATEST));
-                String version = release.getString("tag_name").replaceFirst("^v", "");
+                String tag = release.getString("tag_name").replaceFirst("^v", "");
                 JSONArray assets = release.getJSONArray("assets");
                 for (int i = 0; i < assets.length(); i++) {
                     JSONObject a = assets.getJSONObject(i);
                     if (!a.getString("name").equals("lumen.apk")) continue;
-                    prefs.edit().putString("update_version", version)
+                    prefs.edit().putString("update_version", tagName(tag))
+                            .putInt("update_code", tagCode(tag))
                             .putString("update_url", a.getString("browser_download_url")).apply();
+                    failed = false;
                     if (available(c) != null) new Handler(Looper.getMainLooper()).post(found);
-                    return;
+                    break;
                 }
             } catch (Exception e) {
-                // Offline or GitHub is down: try again tomorrow.
+                Log.w(TAG, "Could not check for an update: " + e); // offline or GitHub is down
+            } finally {
+                // Stamped either way, so a broken network is retried in an hour and a good check
+                // waits a day. Stamping only on success retried the whole day on every visit.
+                prefs.edit().putLong("update_checked", now).putBoolean("update_failed", failed).apply();
+                checking = false;
             }
         }).start();
     }
 
     // The newer version found by check, or null.
     static String available(Context c) {
-        String v = prefs(c).getString("update_version", null);
+        SharedPreferences p = prefs(c);
+        String v = p.getString("update_version", null);
+        if (v == null) return null;
         try {
-            return v != null && newer(v, c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName) ? v : null;
+            PackageInfo me = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            // A rebuild published under an unchanged name still updates when its tag carries the
+            // versionCode, as in v1.3.4+21. A plain tag compares the names, as before.
+            boolean out = newer(v, me.versionName) || (v.equals(me.versionName) && p.getInt("update_code", 0) > me.versionCode);
+            return out ? v : null;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    static String tagName(String tag) {
+        int i = tag.indexOf('+');
+        return i < 0 ? tag : tag.substring(0, i).trim();
+    }
+
+    static int tagCode(String tag) {
+        int i = tag.indexOf('+');
+        if (i < 0) return 0;
+        try { return Integer.parseInt(tag.substring(i + 1).trim()); } catch (Exception e) { return 0; }
     }
 
     // Downloads the APK straight into an install session. Runs failed on the main thread if that fails.
@@ -86,6 +119,7 @@ public class Updater extends BroadcastReceiver {
                 s.commit(PendingIntent.getBroadcast(c, id, new Intent(c, Updater.class), flags).getIntentSender());
                 s.close();
             } catch (Exception e) {
+                Log.w(TAG, "Could not install the update: " + e);
                 if (id >= 0) pi.abandonSession(id);
                 new Handler(Looper.getMainLooper()).post(failed);
             }

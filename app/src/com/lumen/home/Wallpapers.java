@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -49,8 +50,15 @@ class Wallpapers {
     static final String FILE_URL = SUPABASE + "/storage/v1/object/public/" + BUCKET + "/" + FOLDER;
     static final long EVERY = 15 * 60 * 1000L;
     static final long MAX_BYTES = 5L * 1024 * 1024;
+    // How much of the catalog sits on the TV: at most this many files, and this many bytes. The saved
+    // choice is kept first, so it is always inside the cap; the rest fill up whatever is left. The real
+    // catalog is 19 files and under 10 MB, and the picker only offers what is on disk, so the caps have
+    // to sit above it: they are a guard against a runaway bucket, not a budget to trim the catalog to.
+    static final int MAX_FILES = 32;
+    static final long MAX_CACHE = 24L * 1024 * 1024;
 
     static final String CUSTOM = HomeScreen.CUSTOM;
+    static final String TAG = HomeScreen.TAG;
 
     // One remote file: name in the bucket (relative to wallpapers/) and its version.
     static final class Remote {
@@ -184,15 +192,26 @@ class Wallpapers {
             Map<String, String> now2 = new HashMap<>(had);
             try {
                 got = list();
+                // A reachable bucket that answers with nothing (a renamed folder, a changed policy, an
+                // empty prefix) must not read as "every wallpaper was deleted": that would wipe the
+                // copies on disk and leave a TV with no network showing nothing at all.
+                if (got.isEmpty()) throw new Exception("the bucket listed no wallpapers");
                 // The saved choice first, then the rest in order.
                 List<Remote> order = new ArrayList<>(got);
                 for (int i = 0; i < order.size(); i++) if (key(order.get(i).name).equals(want)) { order.add(0, order.remove(i)); break; }
                 writeListing(c, got);
                 Set<String> keep = new HashSet<>();
+                int kept = 0;
+                long bytes = 0;
                 for (Remote r : order) {
-                    keep.add(r.name);
                     File f = new File(d, r.name);
-                    if (r.version.equals(had.get(r.name)) && f.exists()) continue;
+                    boolean have = r.version.equals(had.get(r.name)) && f.exists();
+                    long size = have ? f.length() : r.size;
+                    if (kept >= MAX_FILES || (kept > 0 && bytes + size > MAX_CACHE)) continue;
+                    keep.add(r.name);
+                    kept++;
+                    bytes += size;
+                    if (have) continue;
                     if (download(r, f)) {
                         now2.put(r.name, r.version);
                         writeCached(c, now2);
@@ -207,7 +226,10 @@ class Wallpapers {
                 }
                 writeCached(c, now2);
             } catch (Exception e) {
-                got = null; // offline or Supabase is down: keep the last good listing, try again later
+                // Offline, Supabase is down, or the answer looked wrong: keep the last good listing
+                // and the files on disk, and try again later.
+                Log.w(TAG, "Could not refresh the wallpaper list: " + e);
+                got = null;
             }
             final List<Remote> list = got;
             final Map<String, String> versions = now2;
@@ -290,7 +312,7 @@ class Wallpapers {
             o.inJustDecodeBounds = true; // reads the header only, from the file
             BitmapFactory.decodeFile(part.getPath(), o);
             if (o.outWidth <= 0 || o.outHeight <= 0) throw new Exception("not a picture");
-            if (!part.renameTo(to)) throw new Exception("couldn't save"); // replaces an older copy in one step
+            if (!move(part, to)) throw new Exception("couldn't save"); // replaces an older copy in one step
             return true;
         } catch (Exception e) {
             part.delete();
@@ -349,7 +371,27 @@ class Wallpapers {
         if (d == null) throw new Exception("no storage");
         File f = new File(d, file), part = new File(d, file + ".part");
         try (OutputStream out = new FileOutputStream(part)) { out.write(text.getBytes("UTF-8")); }
-        if (!part.renameTo(f)) throw new Exception("couldn't save " + file);
+        if (!move(part, f)) throw new Exception("couldn't save " + file);
+    }
+
+    // renameTo swaps a file in at one step, which is what we want, but it fails on storage that can't
+    // rename over an existing name. Fall back to replacing the target and copying, so a finished
+    // download is never thrown away over a rename.
+    static boolean move(File from, File to) {
+        if (from.renameTo(to)) return true;
+        if (to.exists() && !to.delete()) return false;
+        if (from.renameTo(to)) return true;
+        try (InputStream in = new FileInputStream(from); OutputStream out = new FileOutputStream(to)) {
+            byte[] buf = new byte[64 * 1024];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            out.flush();
+            from.delete();
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "Could not save " + to.getName() + ": " + e);
+            to.delete();
+            return false;
+        }
     }
 
     static String readAll(InputStream in) throws Exception {

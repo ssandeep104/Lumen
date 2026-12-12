@@ -30,7 +30,16 @@ if [ -z "$KS" ]; then
   else KS=key.jks; fi
 fi
 [ -f "$KS" ] || [ "$KS" = key.jks ] || { echo "Configured signing key was not found: $KS" >&2; exit 1; }
-PASS=${KEYSTORE_PASS:-fireframe}
+# The passphrase for any key other than the throwaway local one has to be given, not guessed: a
+# release build signed with a wrong pass must fail loudly. key.jks is this clone's own dev key.
+if [ -n "${KEYSTORE_PASS:-}" ]; then
+  PASS=$KEYSTORE_PASS
+elif [ "$(basename "$KS")" = key.jks ]; then
+  PASS=fireframe
+else
+  echo "Export KEYSTORE_PASS: it is the passphrase for $KS." >&2
+  exit 1
+fi
 
 rm -rf out
 mkdir -p out/classes out/dex out/assets/wallpapers

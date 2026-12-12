@@ -215,7 +215,11 @@ public class HomeService extends AccessibilityService {
         lp.height = h;
         try {
             if (added) wm.updateViewLayout(overlay, lp);
-        } catch (RuntimeException ignored) {}
+        } catch (RuntimeException e) {
+            // The window is gone, or the window manager refused the change: the overlay keeps its old
+            // size or focus until the next show. Rare, so it is worth a line in the log.
+            android.util.Log.w("Lumen", "Could not update the overlay's window: " + e);
+        }
     }
 
     void setFocusable(boolean focusable) {
@@ -224,7 +228,11 @@ public class HomeService extends AccessibilityService {
         lp.flags = flags;
         try {
             if (added) wm.updateViewLayout(overlay, lp);
-        } catch (RuntimeException ignored) {}
+        } catch (RuntimeException e) {
+            // The window is gone, or the window manager refused the change: the overlay keeps its old
+            // size or focus until the next show. Rare, so it is worth a line in the log.
+            android.util.Log.w("Lumen", "Could not update the overlay's window: " + e);
+        }
     }
 
     // Opens an app by pressing its tile on Amazon's launcher, behind the overlay. Amazon's launcher can
